@@ -5,16 +5,32 @@ import java.io.RandomAccessFile;
 import Yggdrasil.crypto.Ascon128Engine;
 
 /**
- * Factory class for reading and decrypting 4KB disk frames
+ * Factory class for reading, decrypting, and deserializing disk frames
  * into concrete Page objects.
  */
 public final class PageFactory {
 
-    // Decoupled internal page type definitions
-    public static final byte TYPE_SLOTTED_DATA = 0x01;
-
     private PageFactory() {
         // Prevent instantiation
+    }
+
+    public static BTreeNode deserialize(int providedPageID, int pageNumber, byte[] payloadBuffer) throws IOException {
+        int targetPageID = (providedPageID == -1) ? pageNumber : providedPageID;
+        byte nodeType = payloadBuffer[Page.OFFSET_PAGE_TYPE];
+
+        if (nodeType == StorageManager.TYPE_LEAF) {
+            LeafNode leaf = new LeafNode(targetPageID, pageNumber);
+            leaf.parsePayloadBytes(payloadBuffer);
+            return leaf;
+        }
+        
+        if (nodeType == StorageManager.TYPE_INTERNAL) {
+            InternalNode internal = new InternalNode(targetPageID, pageNumber);
+            internal.parsePayloadBytes(payloadBuffer);
+            return internal;
+        }
+
+        throw new IOException("Unrecognized or invalid B-Tree node type: " + nodeType);
     }
 
     /**
@@ -33,17 +49,30 @@ public final class PageFactory {
 
         int targetPageID = (providedPageID == -1) ? pageNumber : providedPageID;
         byte[] payload = extractPayload(frameBuffer, secretKey, targetPageID);
-        byte pageType = payload[Metadata.OFFSET_PAGE_TYPE];
+        byte pageType = payload[Page.OFFSET_PAGE_TYPE];
 
-        if (pageType == TYPE_SLOTTED_DATA) {
+        // Instantiate the page based on the type flag
+        if (pageType == StorageManager.TYPE_SLOTTED_DATA) {
             return SlottedPage.deserialize(targetPageID, pageNumber, payload);
+        } 
+        
+        if (pageType == StorageManager.TYPE_LEAF) {
+            LeafNode leaf = new LeafNode(targetPageID, pageNumber);
+            leaf.parsePayloadBytes(payload);
+            return leaf;
+        } 
+        
+        if (pageType == StorageManager.TYPE_INTERNAL) {
+            InternalNode internal = new InternalNode(targetPageID, pageNumber);
+            internal.parsePayloadBytes(payload);
+            return internal;
         }
 
-        throw new IOException("Corrupted header: Unknown or unhandled page type " + pageType + " on Page " + pageNumber);
+        throw new IOException("Corrupted header: Unknown page type " + pageType + " on Page " + pageNumber);
     }
 
     /**
-     * Unpacks the nonce and encrypted payload from a raw disk frame and decrypts it using ASCON-128.
+     * Unpacks the nonce and encrypted payload from a raw disk frame and decrypts it.
      */
     public static byte[] extractPayload(byte[] diskFrame, byte[] secretKey, int pageID) throws IOException {
         if (diskFrame == null || diskFrame.length != Page.PAGE_SIZE) {
@@ -58,6 +87,7 @@ public final class PageFactory {
             throw new IllegalArgumentException("A valid positive page ID is required for decryption.");
         }
 
+        // Separate the 16-byte Nonce from the remaining ciphertext frame
         byte[] nonce = new byte[Page.NONCE_SIZE];
         System.arraycopy(diskFrame, Page.OFFSET_NONCE, nonce, 0, Page.NONCE_SIZE);
 
@@ -65,13 +95,16 @@ public final class PageFactory {
         byte[] ciphertext = new byte[cipherLength];
         System.arraycopy(diskFrame, Page.OFFSET_CIPHERTEXT, ciphertext, 0, cipherLength);
 
+        // Perform authenticated decryption
         byte[] associatedData = Page.associatedData(pageID);
         byte[] payload = Ascon128Engine.decryptPayload(secretKey, nonce, associatedData, ciphertext);
 
         if (payload == null) {
+            Yggdrasil.gui.EngineTelemetry.fireAuthFailure(pageID, "ASCON-128 authentication check failed for Page " + pageID);
             throw new PageAuthenticationException("Authentication failed for Page " + pageID + ". The frame may be corrupted or tampered with.");
         }
 
+        Yggdrasil.gui.EngineTelemetry.firePageFetch(pageID, payload);
         return payload;
     }
 }

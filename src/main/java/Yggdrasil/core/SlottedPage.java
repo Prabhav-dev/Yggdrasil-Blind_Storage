@@ -3,15 +3,13 @@ package Yggdrasil.core;
 import java.nio.ByteBuffer;
 
 /**
- * SlottedPage manages variable-length byte records within a 4064-byte payload.
- * Coordinates with TupleID to return packed 64-bit record locators.
+ * SlottedPage class manages variable-length records within a 4064-byte decrypted payload.
+ * Coordinates with TupleID to return 64-bit record locators (Page ID + Slot Offset).
  */
 public class SlottedPage extends Page {
 
-    public static final byte TYPE_SLOTTED_DATA = 0x01;
-
     private short slotCount;
-    private short freeSpacePointer; // Grows downward from byte 4064
+    private short freeSpacePointer; // Grows upward from byte 4064
     private final byte[] payloadBuffer;
 
     private static final int OFFSET_SLOT_COUNT = 1;
@@ -25,7 +23,7 @@ public class SlottedPage extends Page {
         this.slotCount = 0;
         this.freeSpacePointer = (short) PAYLOAD_SIZE;
         
-        payloadBuffer[OFFSET_PAGE_TYPE] = TYPE_SLOTTED_DATA;
+        payloadBuffer[OFFSET_PAGE_TYPE] = StorageManager.TYPE_SLOTTED_DATA;
         updateHeader();
     }
 
@@ -77,9 +75,11 @@ public class SlottedPage extends Page {
             }
         }
 
+        // Allocate from bottom up
         freeSpacePointer = (short) (freeSpacePointer - recordData.length);
         System.arraycopy(recordData, 0, payloadBuffer, freeSpacePointer, recordData.length);
 
+        // Append slot entry
         int slotEntryOffset = HEADER_END + (slotIndex * 4);
 
         ByteBuffer buffer = ByteBuffer.wrap(payloadBuffer);
@@ -102,7 +102,7 @@ public class SlottedPage extends Page {
         short recordOffset = buffer.getShort(slotEntryOffset);
         short recordLength = recordLength(slotIndex);
 
-        if (recordLength < 0) return null;
+        if (recordLength < 0) return null; // Deleted record
         if (recordOffset < directoryEnd(slotCount) || recordOffset > PAYLOAD_SIZE
                 || recordLength > PAYLOAD_SIZE - recordOffset) {
             return null;
@@ -122,7 +122,7 @@ public class SlottedPage extends Page {
         short recordLength = recordLength(slotIndex);
         if (recordLength < 0) return false;
 
-        buffer.putShort(slotEntryOffset + 2, (short) -1); // Tombstone marker
+        buffer.putShort(slotEntryOffset + 2, (short) -1); // Tombstone flag
         updateHeader();
         setDirty(true);
         return true;
@@ -153,7 +153,7 @@ public class SlottedPage extends Page {
 
     private void updateHeader() {
         ByteBuffer buffer = ByteBuffer.wrap(payloadBuffer);
-        buffer.put(OFFSET_PAGE_TYPE, TYPE_SLOTTED_DATA);
+        buffer.put(OFFSET_PAGE_TYPE, StorageManager.TYPE_SLOTTED_DATA);
         buffer.putShort(OFFSET_SLOT_COUNT, slotCount);
         buffer.putShort(OFFSET_FREE_POINTER, freeSpacePointer);
         buffer.putShort(OFFSET_FREE_SPACE, (short) (freeSpacePointer - directoryEnd(slotCount)));
