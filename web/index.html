@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yggdrasil — Live Dashboard</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #12161f;
+    --panel-border: #212837;
+    --accent: #5fd8a3;
+    --accent-dim: #2f6b52;
+    --blue: #8ca0ff;
+    --text: #e6e9ef;
+    --text-dim: #8b93a7;
+    --danger: #e0667a;
+    --warn: #e0b84f;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top left, #131826, var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 32px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 1.4rem; margin: 0; letter-spacing: 0.02em; }
+  header h1 span { color: var(--accent); }
+  .status { display: flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 0.8rem; color: var(--text-dim); }
+  .status .group { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+  .dot.offline { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  .mode-pill {
+    font-size: 0.7rem;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--panel-border);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .mode-pill.live { color: var(--accent); border-color: var(--accent-dim); }
+  .mode-pill.simulated { color: var(--warn); border-color: #6b5a2f; }
+
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 14px; padding: 20px 22px; position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--accent), transparent); }
+  .card .label { color: var(--text-dim); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .card .value { font-family: var(--mono); font-size: 2.1rem; font-weight: 600; color: var(--text); }
+  .card .unit { font-size: 0.9rem; color: var(--text-dim); margin-left: 6px; }
+
+  .layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  section.panel { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 14px; padding: 22px; margin-bottom: 20px; }
+  section.panel h2 { font-size: 0.95rem; margin: 0 0 14px 0; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; display: flex; justify-content: space-between; align-items: center; }
+  section.panel h2 small { font-size: 0.7rem; text-transform: none; letter-spacing: 0; color: var(--text-dim); font-weight: 400; }
+
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.85rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--panel-border); }
+  th { color: var(--text-dim); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; letter-spacing: 0.03em; }
+  .badge.internal { background: rgba(95,216,163,0.12); color: var(--accent); }
+  .badge.leaf { background: rgba(140,160,255,0.12); color: var(--blue); }
+
+  #treeCanvas { width: 100%; height: auto; display: block; }
+  .tree-empty { color: var(--text-dim); font-family: var(--mono); font-size: 0.85rem; padding: 40px 0; text-align: center; }
+
+  .event-feed { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .event { font-family: var(--mono); font-size: 0.78rem; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.02); border-left: 3px solid var(--panel-border); }
+  .event .time { color: var(--text-dim); margin-right: 8px; }
+  .event.info { border-left-color: var(--blue); }
+  .event.success { border-left-color: var(--accent); }
+  .event.warn { border-left-color: var(--warn); }
+  .event.error { border-left-color: var(--danger); }
+  .event-empty { color: var(--text-dim); font-family: var(--mono); font-size: 0.8rem; padding: 12px 0; }
+
+  .device-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+  .device-row { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 0.8rem; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.02); }
+  .device-row .id { color: var(--text); }
+  .device-row .key { color: var(--text-dim); }
+
+  .onboard-form { display: flex; gap: 8px; margin-top: 14px; }
+  .onboard-form input {
+    flex: 1;
+    background: #0e121a;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+  .onboard-form button {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid var(--accent-dim);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .onboard-form button:hover { background: #3a805f; }
+  .onboard-result { margin-top: 10px; font-family: var(--mono); font-size: 0.76rem; color: var(--text-dim); white-space: pre-wrap; }
+
+  footer { color: var(--text-dim); font-size: 0.75rem; font-family: var(--mono); margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Yggdrasil <span>/ dashboard</span></h1>
+  <div class="status">
+    <span class="mode-pill simulated" id="modePill">mode —</span>
+    <div class="group">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">connecting…</span>
+    </div>
+  </div>
+</header>
+
+<div class="metrics">
+  <div class="card">
+    <div class="label">Active IoT Devices</div>
+    <div class="value" id="metricConnections">–</div>
+  </div>
+  <div class="card">
+    <div class="label">Encrypted Pages</div>
+    <div class="value" id="metricPages">–</div>
+  </div>
+  <div class="card">
+    <div class="label">B-Tree Depth</div>
+    <div class="value" id="metricHeight">–<span class="unit">levels</span></div>
+  </div>
+</div>
+
+<div class="layout">
+  <div>
+    <section class="panel">
+      <h2>B+Tree Structure <small id="nodeCountLabel"></small></h2>
+      <svg id="treeCanvas" viewBox="0 0 760 320" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="tree-empty" id="treeEmpty" style="display:none;">no tree data yet</div>
+    </section>
+
+    <section class="panel">
+      <h2>Node Table</h2>
+      <table>
+        <thead>
+          <tr><th>Page ID</th><th>Label</th><th>Type</th><th>Slots</th><th>Parent</th></tr>
+        </thead>
+        <tbody id="nodeTableBody">
+          <tr><td colspan="5" style="color:var(--text-dim);">loading…</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel">
+      <h2>Live Event Feed</h2>
+      <div class="event-feed" id="eventFeed">
+        <div class="event-empty">no events yet</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>IoT Device Roster</h2>
+      <div class="device-list" id="deviceList">
+        <div class="event-empty">no devices registered</div>
+      </div>
+      <div class="onboard-form">
+        <input type="text" id="authKeyInput" placeholder="auth_key (16 bytes)" value="1234567890abcdef">
+        <button id="registerBtn">Register</button>
+      </div>
+      <div class="onboard-result" id="onboardResult"></div>
+    </section>
+  </div>
+</div>
+
+<footer id="lastUpdated">last updated —</footer>
+
+<script>
+  const elConnections = document.getElementById('metricConnections');
+  const elPages = document.getElementById('metricPages');
+  const elHeight = document.getElementById('metricHeight');
+  const elDot = document.getElementById('statusDot');
+  const elStatusText = document.getElementById('statusText');
+  const elModePill = document.getElementById('modePill');
+  const elLastUpdated = document.getElementById('lastUpdated');
+  const elNodeBody = document.getElementById('nodeTableBody');
+  const elNodeCountLabel = document.getElementById('nodeCountLabel');
+  const elTreeCanvas = document.getElementById('treeCanvas');
+  const elTreeEmpty = document.getElementById('treeEmpty');
+  const elEventFeed = document.getElementById('eventFeed');
+  const elDeviceList = document.getElementById('deviceList');
+  const elAuthKeyInput = document.getElementById('authKeyInput');
+  const elRegisterBtn = document.getElementById('registerBtn');
+  const elOnboardResult = document.getElementById('onboardResult');
+
+  function setOnline(isOnline) {
+    elDot.classList.toggle('offline', !isOnline);
+    elStatusText.textContent = isOnline ? 'live' : 'disconnected';
+  }
+
+  async function pollStats() {
+    try {
+      const res = await fetch('/api/stats');
+      if (!res.ok) throw new Error('bad status ' + res.status);
+      const data = await res.json();
+
+      elConnections.textContent = data.active_connections;
+      elPages.textContent = data.pages_written;
+      elHeight.innerHTML = data.btree_height + '<span class="unit">levels</span>';
+
+      elModePill.textContent = 'mode: ' + (data.mode || 'simulated');
+      elModePill.className = 'mode-pill ' + (data.mode === 'live' ? 'live' : 'simulated');
+
+      setOnline(true);
+      elLastUpdated.textContent = 'last updated ' + new Date().toLocaleTimeString();
+    } catch (err) {
+      setOnline(false);
+    }
+  }
+
+  async function loadNodes() {
+    try {
+      const res = await fetch('/api/nodes');
+      if (!res.ok) throw new Error('bad status ' + res.status);
+      const nodes = await res.json();
+
+      elNodeCountLabel.textContent = nodes.length + ' node' + (nodes.length === 1 ? '' : 's');
+
+      elNodeBody.innerHTML = nodes.map(n => `
+        <tr>
+          <td>${n.page_id}</td>
+          <td>${n.label}</td>
+          <td><span class="badge ${n.type}">${n.type}</span></td>
+          <td>${n.slot_count}</td>
+          <td>${n.parent_page_id === -1 ? '—' : n.parent_page_id}</td>
+        </tr>
+      `).join('');
+
+      renderTree(nodes);
+    } catch (err) {
+      elNodeBody.innerHTML = `<tr><td colspan="5" style="color:var(--danger);">failed to load nodes</td></tr>`;
+      elTreeEmpty.style.display = 'block';
+      elTreeCanvas.innerHTML = '';
+    }
+  }
+
+  // Lays the node list out by BFS depth from parent_page_id, purely client-side —
+  // no layout data comes from the server, just the flat node + parent list.
+  function renderTree(nodes) {
+    if (!nodes || nodes.length === 0) {
+      elTreeEmpty.style.display = 'block';
+      elTreeCanvas.innerHTML = '';
+      return;
+    }
+    elTreeEmpty.style.display = 'none';
+
+    const byId = new Map(nodes.map(n => [n.page_id, n]));
+    const childrenOf = new Map();
+    let root = null;
+
+    nodes.forEach(n => {
+      if (n.parent_page_id === -1 || !byId.has(n.parent_page_id)) {
+        root = root || n;
+      } else {
+        if (!childrenOf.has(n.parent_page_id)) childrenOf.set(n.parent_page_id, []);
+        childrenOf.get(n.parent_page_id).push(n);
+      }
+    });
+    if (!root) root = nodes[0];
+
+    // BFS to assign depth + order-within-depth
+    const depthOf = new Map();
+    const levels = [];
+    const queue = [[root, 0]];
+    const seen = new Set([root.page_id]);
+    while (queue.length) {
+      const [node, depth] = queue.shift();
+      depthOf.set(node.page_id, depth);
+      if (!levels[depth]) levels[depth] = [];
+      levels[depth].push(node);
+      (childrenOf.get(node.page_id) || []).forEach(child => {
+        if (!seen.has(child.page_id)) {
+          seen.add(child.page_id);
+          queue.push([child, depth + 1]);
+        }
+      });
+    }
+
+    const width = 760, height = Math.max(220, 90 * levels.length + 40);
+    elTreeCanvas.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+    const pos = new Map();
+    levels.forEach((levelNodes, depth) => {
+      const y = 40 + depth * 90;
+      const gap = width / (levelNodes.length + 1);
+      levelNodes.forEach((node, i) => {
+        pos.set(node.page_id, { x: gap * (i + 1), y });
+      });
+    });
+
+    let svg = '';
+    // edges first so nodes draw on top
+    nodes.forEach(n => {
+      if (pos.has(n.page_id) && byId.has(n.parent_page_id) && pos.has(n.parent_page_id)) {
+        const p = pos.get(n.parent_page_id), c = pos.get(n.page_id);
+        svg += `<line x1="${p.x}" y1="${p.y}" x2="${c.x}" y2="${c.y}" stroke="#2a3245" stroke-width="1.5" />`;
+      }
+    });
+    // nodes
+    nodes.forEach(n => {
+      if (!pos.has(n.page_id)) return;
+      const { x, y } = pos.get(n.page_id);
+      const isLeaf = n.type === 'leaf';
+      const fill = isLeaf ? 'rgba(140,160,255,0.14)' : 'rgba(95,216,163,0.14)';
+      const stroke = isLeaf ? '#8ca0ff' : '#5fd8a3';
+      const r = isLeaf ? 16 : 19;
+      svg += `
+        <g>
+          <circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />
+          <text x="${x}" y="${y + 4}" text-anchor="middle" font-family="SFMono-Regular, Consolas, monospace" font-size="10" fill="${stroke}">${n.page_id}</text>
+          <text x="${x}" y="${y + r + 14}" text-anchor="middle" font-family="SFMono-Regular, Consolas, monospace" font-size="9" fill="#8b93a7">${n.slot_count} slots</text>
+        </g>`;
+    });
+
+    elTreeCanvas.innerHTML = svg;
+  }
+
+  async function loadEvents() {
+    try {
+      const res = await fetch('/api/events');
+      if (!res.ok) throw new Error('bad status ' + res.status);
+      const events = await res.json();
+      if (!events.length) {
+        elEventFeed.innerHTML = '<div class="event-empty">no events yet</div>';
+        return;
+      }
+      elEventFeed.innerHTML = events.slice(0, 30).map(e => `
+        <div class="event ${e.type}">
+          <span class="time">${new Date(e.timestamp).toLocaleTimeString()}</span>${e.message}
+        </div>
+      `).join('');
+    } catch (err) {
+      // leave last-known feed in place rather than clearing it on a transient failure
+    }
+  }
+
+  async function loadDevices() {
+    try {
+      const res = await fetch('/api/iot/devices');
+      if (!res.ok) throw new Error('bad status ' + res.status);
+      const devices = await res.json();
+      if (!devices.length) {
+        elDeviceList.innerHTML = '<div class="event-empty">no devices registered</div>';
+        return;
+      }
+      elDeviceList.innerHTML = devices.map(d => `
+        <div class="device-row">
+          <span class="id">page #${d.logical_page_id}</span>
+          <span class="key">${d.subkey_preview}</span>
+        </div>
+      `).join('');
+    } catch (err) {
+      // leave last-known roster in place
+    }
+  }
+
+  elRegisterBtn.addEventListener('click', async () => {
+    const authKey = elAuthKeyInput.value.trim();
+    elOnboardResult.textContent = 'registering…';
+    try {
+      const res = await fetch('/api/iot/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ auth_key: authKey })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        elOnboardResult.textContent = `✓ registered as logical page ${data.logical_page_id}\nsubkey: ${data.ascon_subkey}`;
+        loadDevices();
+        loadEvents();
+      } else {
+        elOnboardResult.textContent = `✗ ${res.status}: ${data.error || 'unauthorized'}`;
+      }
+    } catch (err) {
+      elOnboardResult.textContent = '✗ request failed';
+    }
+  });
+
+  pollStats();
+  loadNodes();
+  loadEvents();
+  loadDevices();
+  setInterval(pollStats, 1000);
+  setInterval(loadNodes, 5000);   // tree shape changes far less often than live counters
+  setInterval(loadEvents, 2000);
+  setInterval(loadDevices, 4000);
+</script>
+
+</body>
+</html>
