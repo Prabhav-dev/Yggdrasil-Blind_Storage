@@ -1,5 +1,7 @@
 package Yggdrasil.gui;
 
+import Yggdrasil.NioServer;
+import Yggdrasil.RequestDispatcher;
 import Yggdrasil.core.*;
 
 import javax.swing.*;
@@ -18,6 +20,7 @@ public class SupervisorConsole extends JFrame {
     private WalManager walManager;
     private BPlusTree bPlusTree;
     private RecordManager recordManager;
+    private NioServer nioServer;
 
     private final BPlusTreeCanvas bPlusTreeCanvas;
     private final HexInspectorPanel hexInspectorPanel;
@@ -105,8 +108,7 @@ public class SupervisorConsole extends JFrame {
             });
 
             securityPanel.logEvent("Core engine booted successfully.");
-        } catch (IOException ioEx) {
-            securityPanel.logEvent("I/O ERROR during boot: " + ioEx.getMessage());
+            startNioServer();
 
         } catch (Exception ex) {
             securityPanel.logEvent("CRITICAL BOOT ERROR: " + ex.getMessage());
@@ -120,17 +122,34 @@ public class SupervisorConsole extends JFrame {
         }
     }
 
-    
+    private void startNioServer() {
+        new Thread(() -> {
+            try {
+                RequestDispatcher dispatcher = new RequestDispatcher(recordManager);
+                nioServer = new NioServer(9090, dispatcher, 4);
+                securityPanel.logEvent("Starting NIO Reactor server on port 9090...");
+                nioServer.start();
+            } catch (IOException ex) {
+                securityPanel.logEvent("NIO Server failed to start: " + ex.getMessage());
+            }
+        }, "NioServer-Bootstrap").start();
+    }
 
     private void performShutdown() {
         controlPanel.stopWorkload();
         
         new SwingWorker<Void, Void>() {
             @Override
-            
-
             protected Void doInBackground() throws Exception {
-                securityPanel.logEvent("Initiating shutdown sequence...");
+                securityPanel.logEvent("Shutting down NIO reactor loops...");
+                if (nioServer != null) {
+                    nioServer.stop();
+                }
+
+                securityPanel.logEvent("Closing WAL manager file channels...");
+                if (walManager != null) {
+                    walManager.close();
+                }
 
                 securityPanel.logEvent("Evicting page caches and synching database to disk...");
                 if (storageManager != null) {

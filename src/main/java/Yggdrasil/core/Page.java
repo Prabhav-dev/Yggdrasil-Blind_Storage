@@ -164,7 +164,8 @@ public abstract class Page {
             position += channel.write(frame, position);
         }
 
-        
+        Yggdrasil.gui.EngineTelemetry.recordDiskWrite(PAGE_SIZE);
+        Yggdrasil.gui.EngineTelemetry.firePageFlush(getPageNumber(), diskFrame);
     }
 
     public static byte[] associatedData(int pageID) 

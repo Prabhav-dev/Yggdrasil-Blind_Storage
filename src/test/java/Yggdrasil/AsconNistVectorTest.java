@@ -1,4 +1,5 @@
-package src.test.java.Yggdrasil;
+package Yggdrasil;
+
 import java.util.Arrays;
 import Yggdrasil.crypto.Ascon128Engine;
 

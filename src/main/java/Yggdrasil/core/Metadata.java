@@ -8,6 +8,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 
+import Yggdrasil.gui.EngineTelemetry;
 import Yggdrasil.crypto.Ascon128Engine;
 
 /**
@@ -267,7 +268,8 @@ public class Metadata {
         writeFullyAt(channel, ByteBuffer.wrap(diskFrame), offset);
         channel.force(true);
 
-        
+        EngineTelemetry.recordDiskWrite(Page.PAGE_SIZE);
+        EngineTelemetry.firePageFlush(pageNumber, diskFrame);
     }
 
     private byte[] readEncryptedPage(FileChannel channel, byte[] key, int pageNumber) throws IOException {
@@ -277,6 +279,7 @@ public class Metadata {
         long offset = (long) pageNumber * Page.PAGE_SIZE;
         readFullyAt(channel, ByteBuffer.wrap(diskFrame), offset);
 
+        EngineTelemetry.recordDiskRead(Page.PAGE_SIZE);
 
         byte[] nonce = new byte[Page.NONCE_SIZE];
         System.arraycopy(diskFrame, 0, nonce, 0, nonce.length);
@@ -286,9 +289,12 @@ public class Metadata {
         System.arraycopy(diskFrame, Page.OFFSET_CIPHERTEXT, ciphertext, 0, cipherLength);
 
         byte[] decryptedPayload = Ascon128Engine.decryptPayload(key, nonce, Page.associatedData(pageNumber), ciphertext);
-       
+        if (decryptedPayload == null) {
+            EngineTelemetry.fireAuthFailure(pageNumber, "Metadata page authentication failed.");
+            throw new PageAuthenticationException("Metadata page " + pageNumber + " authentication failed.");
+        }
 
-        // EngineTelemetry.firePageFetch(pageNumber, decryptedPayload);
+        EngineTelemetry.firePageFetch(pageNumber, decryptedPayload);
         return decryptedPayload;
     }
 
