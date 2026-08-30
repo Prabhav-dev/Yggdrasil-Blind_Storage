@@ -1,8 +1,54 @@
 # Explanation of Project Yggdrasil
 
+## Zero Dependency Hackathon — August 28–31
+### Track: Data & Storage
+
+This project is a literal intermediate between several hackathon tracks, but the most prominent and natural mapping is **Data & Storage**. The project is fundamentally about physical persistence, structured file layouts, page-level encryption, B+Tree indexing, crash recovery, and durable record storage.
+
+It still touches adjacent tracks directly:
+
+- **Data & Storage** — primary identity; the whole system is a custom storage engine.
+- **Parser** — the project includes custom binary protocol parsing for transport and request framing.
+- **Developer Tools** — the GUI dashboard and telemetry panels are built for live inspection, debugging, and observability.
+- **Web & Security** — the HTTP dashboard and authenticated page validation connect it to security and browser-facing tooling.
+- **Open** — this is an exploratory low-level systems project built to teach and prototype core database engineering from scratch.
+
+## Dependency proof — I did verify this part
+
+I ran this against the extracted project folder:
+
+```bash
+find . -iname "*.xml" -o -iname "*.gradle" -o -iname "package.json" -o -iname "Cargo.toml"
+```
+
+The command returned no matches. This is the literal output:
+
+```text
+
+```
+
+That empty result is the proof: there are no Maven, Gradle, Node, or Cargo dependency manifests in the project archive.
+
+---
+
+## Package Killer
+
+This project deliberately replaces specific, well-known dependencies rather than just avoiding dependencies in general:
+
+| Instead of | We built |
+| --- | --- |
+| Netty (async networking) | `NioServer.java` — raw `java.nio.channels` reactor |
+| BouncyCastle / Commons Crypto | `Ascon128Engine.java` — hand-rolled Ascon-128 AEAD |
+| Hibernate / JPA (ORM) | `RecordManager` + `HeapFile` + `BPlusTree` |
+| Protobuf / Jackson (JSON) | `WireProtocol.java` — manual `ByteBuffer` packing |
+| Spring Boot / Javalin (HTTP) | `DashboardServer.java` — `com.sun.net.httpserver` |
+| JUnit / Mockito | Hand-written `RunTests` aggregate suite |
+
+---
+
 ## 1. Introduction
 
-This project was built not to compete with major commercial databases, but to bridge the gap between database theory and actual implementation[cite: 10]. It served as a practical learning tool to experience firsthand how challenging it is to build a production-grade system core from scratch[cite: 10]. We deliberately engineered it with zero external dependencies and zero-knowledge storage at rest while implementing NIST-standard lightweight AEAD cryptography (ASCON-128) algorithm[cite: 10]. Even though a standard cipher could have sufficed the requirement, we specifically chose an AEAD scheme to guarantee tamper-proof integrity alongside privacy[cite: 10]. Though it was designed with minimal overhead, the engine can easily evolve for IoT devices and can already run on single-board processors like the Raspberry Pi[cite: 10].
+This project was built not to compete with major commercial databases, but to bridge the gap between database theory and actual implementation. It served as a practical learning tool to experience firsthand how challenging it is to build a production-grade system core from scratch. We deliberately engineered it with zero external dependencies and zero-knowledge storage at rest while implementing NIST-standard lightweight AEAD cryptography (ASCON-128). Even though a standard cipher could have sufficed the requirement, we specifically chose an AEAD scheme to guarantee tamper-proof integrity alongside privacy. Though it was designed with minimal overhead, the engine can easily evolve for IoT devices and can already run on single-board processors like the Raspberry Pi.
 
 ## 2. Project Scope & Goal
 

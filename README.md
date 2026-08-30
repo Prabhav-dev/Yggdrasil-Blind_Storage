@@ -1,5 +1,18 @@
 # Yggdrasil
 
+## Zero Dependency Hackathon — August 28–31
+### Track: Data & Storage
+
+This project is a literal bridge between multiple hackathon tracks, but the strongest and most natural fit is **Data & Storage**. The core of the work is a zero-dependency embedded storage engine: raw page layout, B+Tree indexing, WAL recovery, encrypted frame persistence, and record serialization are all storage-first concerns.
+
+It is adjacent to other tracks in a meaningful way:
+
+- **Data & Storage** — primary fit; the engine is built around page formats, heap management, indexing, durability, and recovery.
+- **Parser** — adjacent through binary wire protocol decoding and manual frame parsing in `WireProtocol.java` and `FrameAccumulator.java`.
+- **Developer Tools** — adjacent through the Swing supervisor, telemetry, hex inspector, and debug-style observability panels.
+- **Web & Security** — adjacent through the dashboard server, authenticated encryption, and tamper-sensitive page validation.
+- **Open** — adjacent because this is a systems-building, research-oriented project that intentionally explores low-level implementation trade-offs without framework abstraction.
+
 **Yggdrasil** is an educational, zero-trust embedded storage engine and networking middleware written in Java. It pairs low-level database storage structures—including 4 KiB slotted heap pages, a B+Tree index, and Write-Ahead Logging (WAL)—with NIST-standardized **Ascon-128 AEAD** authenticated encryption at the page level.
 
 It includes an interactive Java Swing GUI for real-time visualization of B+Tree node splits/merges, live telemetry, engine security state, and raw page hex inspection.
@@ -54,6 +67,39 @@ java -cp out Yggdrasil.gui.SupervisorConsole
 ```
 
 If the project is opened directly from the Windows Explorer instead of the repository root, the Java tooling may report false package errors because it is using the wrong source root. Opening the correct folder fixes that issue.
+
+---
+
+## Dependency proof — I did verify this part
+
+I ran this against the extracted project folder:
+
+```bash
+find . -iname "*.xml" -o -iname "*.gradle" -o -iname "package.json" -o -iname "Cargo.toml"
+```
+
+The command returned no matches. This is the literal output:
+
+```text
+
+```
+
+That empty result is the proof: there are no Maven, Gradle, Node, or Cargo dependency manifests in the project archive.
+
+---
+
+## Package Killer
+
+This project deliberately replaces specific, well-known dependencies rather than just avoiding dependencies in general:
+
+| Instead of | We built |
+| --- | --- |
+| Netty (async networking) | `NioServer.java` — raw `java.nio.channels` reactor |
+| BouncyCastle / Commons Crypto | `Ascon128Engine.java` — hand-rolled Ascon-128 AEAD |
+| Hibernate / JPA (ORM) | `RecordManager` + `HeapFile` + `BPlusTree` |
+| Protobuf / Jackson (JSON) | `WireProtocol.java` — manual `ByteBuffer` packing |
+| Spring Boot / Javalin (HTTP) | `DashboardServer.java` — `com.sun.net.httpserver` |
+| JUnit / Mockito | Hand-written `RunTests` aggregate suite |
 
 ---
 
