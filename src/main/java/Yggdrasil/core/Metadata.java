@@ -31,9 +31,8 @@ import Yggdrasil.crypto.Ascon128Engine;
  *
  * <p><b>Honest limitation:</b> directory reconstruction on {@link #pageZero} still
  * walks the full overflow chain once at boot, so boot time and in-memory directory
- * size both scale linearly with total data-page count. That's an acceptable trade
- * for a hackathon-scale engine; a production system would replace this with a
- * proper free-space bitmap instead of a page-number list. See {@link HeapFile} for
+ * size both scale linearly with total data-page count. A production system would
+ * replace this with a proper free-space bitmap instead of a page-number list. See {@link HeapFile} for
  * the companion change that stops the per-insert cost from also scaling with the
  * total number of data pages.
  */

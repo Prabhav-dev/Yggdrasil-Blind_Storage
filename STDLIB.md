@@ -27,7 +27,7 @@ This log records, for every subsystem, what a normal implementation would reach 
 - **Normally used:** RocksDB, MapDB, SQLite via JDBC.
 - **stdlib replacement:** `java.nio.channels.FileChannel`, `java.io.RandomAccessFile`, raw `ByteBuffer` manipulation.
 - **Where:** `StorageManager.java`, `HeapFile.java`, `SlottedPage.java`, `PageFactory.java` implement the entire 4KB slotted-page format, buffer management, and disk I/O from scratch — no embedded-DB engine underneath, no external caching layer.
-- **Tradeoff:** We own every byte offset, which means we also own every off-by-one. The WAL replay bug we fixed this weekend is a direct example: the recovery loop read the operation-type byte from offset 0 of a 9-byte record header instead of offset 8 (after the 8-byte LSN), so opcodes looked invalid and recovery silently truncated the log at the first entry. A library WAL implementation doesn't let you make this mistake; ours did, and the fix (`WalManagerSelfTest`, `WalCrashDebugTest` now exercise a full kill-and-recover cycle) is the actual craft evidence, not just the design.
+- **Tradeoff:** We own every byte offset, which means we also own every off-by-one. A WAL replay defect illustrated this: the recovery loop read the operation-type byte from offset 0 of a 9-byte record header instead of offset 8 (after the 8-byte LSN), so opcodes looked invalid and recovery silently truncated the log at the first entry. A library WAL implementation does not eliminate this class of mistake; the fix is covered by `WalManagerSelfTest` and `WalCrashDebugTest`.
 
 ### 4. Cryptography — hand-rolled Ascon-128 instead of a crypto library
 

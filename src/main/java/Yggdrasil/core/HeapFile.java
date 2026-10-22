@@ -22,8 +22,7 @@ import java.util.List;
  * <p>Trade-off, stated plainly: a page that fell out of the candidate window and later had
  * space freed up by a delete won't be reused by future inserts. That's a deliberate trade of
  * some space-reuse efficiency for bounded insert latency at scale. A production system would
- * replace this with a real free-space map; this is the pragmatic middle ground for a
- * hackathon-scale engine that still needs to survive growing past a few thousand pages.
+ * replace this with a real free-space map to improve reuse across the full data-page directory.
  *
  * <p>The signed page-number ceiling is {@link Metadata#MAX_PAGE_NUMBER}; with 4 KiB
  * physical pages, the Page 0-inclusive address span is 8 TiB. This is an address-space

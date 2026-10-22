@@ -1,18 +1,8 @@
 # Yggdrasil
 
-## Zero Dependency Hackathon — August 28–31
-### Track: Data & Storage
+Yggdrasil is a Java-based embedded storage engine and networking middleware designed for durable page storage, authenticated encryption, and indexed records without external runtime dependencies.
 
-Yggdrasil is a Java-based embedded storage engine and networking middleware designed for low-level data durability, authenticated page security, and index persistence without external dependencies. The strongest fit is clearly **Data & Storage**, though it also touches adjacent work in parsing, developer tooling, web dashboards, and security.
-
-### Why this fits the track
-
-- **Data & Storage** — primary focus: page layout, heap allocation, B+Tree indexing, WAL recovery, and record serialization.
-- **Parser** — adjacent through binary wire protocol decoding and frame reconstruction in `WireProtocol.java` and `FrameAccumulator.java`.
-- **Developer Tools** — adjacent through the Swing monitoring console and raw page inspection panels.
-- **Web & Security** — adjacent through the dashboard server, authenticated encryption, and tamper detection.
-
-Yggdrasil combines 4 KiB encrypted page storage, a B+Tree index, write-ahead logging, and NIST-standardized Ascon-128 AEAD protection in a single zero-dependency Java project. It also includes a Swing-based visualizer for live telemetry, index mutations, and security state.
+It combines 4 KiB encrypted pages, a B+Tree index, write-ahead logging, and Ascon-128 AEAD protection. It also includes a non-blocking NIO server, an HTTP monitoring dashboard, and a Swing visualizer for inspecting engine telemetry, index state, and page contents.
 
 ---
 

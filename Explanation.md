@@ -1,17 +1,8 @@
 # Explanation of Project Yggdrasil
 
-## Zero Dependency Hackathon — August 28–31
-### Track: Data & Storage
+Yggdrasil is a Java storage engine and networking middleware focused on physical persistence, structured page layouts, page-level encryption, B+Tree indexing, recovery, and durable record storage.
 
-This project is a literal intermediate between several hackathon tracks, but the most prominent and natural mapping is **Data & Storage**. The project is fundamentally about physical persistence, structured file layouts, page-level encryption, B+Tree indexing, crash recovery, and durable record storage.
-
-It still touches adjacent tracks directly:
-
-- **Data & Storage** — primary identity; the whole system is a custom storage engine.
-- **Parser** — the project includes custom binary protocol parsing for transport and request framing.
-- **Developer Tools** — the GUI dashboard and telemetry panels are built for live inspection, debugging, and observability.
-- **Web & Security** — the HTTP dashboard and authenticated page validation connect it to security and browser-facing tooling.
-- **Open** — this is an exploratory low-level systems project built to teach and prototype core database engineering from scratch.
+The project also includes a binary network protocol, a Swing dashboard for live inspection, and an HTTP interface for telemetry. These components make it possible to study storage internals alongside the interfaces used to operate and observe the engine.
 
 ## Dependency proof — I did verify this part
 

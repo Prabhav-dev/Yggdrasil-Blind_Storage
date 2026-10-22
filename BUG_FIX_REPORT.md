@@ -55,8 +55,8 @@ The engine uses coarse synchronized operations in `RecordManager` and `BPlusTree
 
 1. WAL attachment is currently supplied through `RecordManager`. Direct standalone use of `BPlusTree` without a configured `WalManager` is not crash-recoverable.
 2. Structural recovery uses page after-images rather than a full transactional ARIES-style protocol. There are no transaction/commit records, undo, or isolation levels.
-3. The buffer cache is a `WeakHashMap`, not a bounded, deterministic buffer pool with an eviction policy.
-4. Metadata’s persisted data-page directory has finite page-zero capacity. A scalable implementation should use catalog/bitmap pages.
+3. The buffer cache is an access-ordered `LinkedHashMap` with a fixed size threshold, not a fully featured buffer pool with deterministic eviction guarantees.
+4. Metadata stores its data-page directory in encrypted overflow pages, but retains and reconstructs the full directory in memory. Startup time and memory usage therefore grow with the data-page count; a scalable implementation should use catalog/bitmap pages.
 5. Existing plaintext-metadata databases require migration or recreation.
 6. `DashboardServer` deliberately falls back to simulated telemetry when live inspection fails, and its demo IoT provisioning key is source-defined. Neither behavior is suitable for a security-sensitive deployment.
 7. The server has bounded worker and connection capacity, but it does not provide authentication, authorization, TLS, request quotas per client, or durable device-session storage.

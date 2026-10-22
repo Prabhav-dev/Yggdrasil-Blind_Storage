@@ -415,13 +415,13 @@ public final class DashboardServer {
     /**
      * Accepts a POST body like {"auth_key":"1234567890abcdef"}.
      *
-     * SECURITY NOTE (please read before shipping this beyond the demo):
+     * SECURITY NOTE (please read before deploying this service):
      * - This compares against a single hardcoded pre-shared key. That's fine for
-     *   a hackathon onboarding flow, but a hardcoded PSK checked with String.equals
-     *   is not something you'd want in production: it's the same secret for every
-     *   device, it's visible to anyone with the source or the .class file, and
-     *   equals() is not constant-time so it leaks timing information about how
-     *   many leading bytes matched.
+     *   local demonstrations only. A hardcoded PSK checked with String.equals is
+     *   not suitable for production: it's the same secret for every device, it's
+     *   visible to anyone with the source or the .class file, and equals() is not
+     *   constant-time so it leaks timing information about how many leading bytes
+     *   matched.
      * - Below I use MessageDigest.isEqual for a constant-time comparison, which
      *   removes the timing side-channel. It does NOT fix the "one key for every
      *   device" problem — for that you'd want per-device provisioning secrets
