@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.logging.Logger;
 
 import Yggdrasil.gui.EngineTelemetry;
@@ -49,6 +50,7 @@ public class StorageManager {
                 if (page != null && page.getPinCount() == 0) {
                     try {
                         if (page.isDirty() && raf != null) {
+                            flushWalBeforePage(page);
                             page.PageToDisk(raf, secretKey);
                         }
                     } catch (IOException e) {
@@ -61,7 +63,8 @@ public class StorageManager {
         }
     };
 
-    public StorageManager(byte[] masterKey, String dataDir) {
+    public StorageManager(byte[] masterKey, String dataDir, WalManager walManager) {
+        this.walManager = Objects.requireNonNull(walManager, "WalManager is required");
         if (masterKey == null || masterKey.length != 16) {
             throw new IllegalArgumentException("Ascon-128 key must be exactly 16 bytes.");
         }
@@ -76,12 +79,12 @@ public class StorageManager {
         this.metadata = new Metadata();
     }
 
-    public StorageManager(byte[] masterKey) {
-        this(masterKey, DATA);
+    public StorageManager(byte[] masterKey, WalManager walManager) {
+        this(masterKey, DATA, walManager);
     }
 
-    public StorageManager() {
-        this(new byte[16], DATA);
+    public StorageManager(WalManager walManager) {
+        this(new byte[16], DATA, walManager);
     }
 
     /**
@@ -312,6 +315,7 @@ public class StorageManager {
             System.err.println("Warning: Shutting down with active page pins leaking: " + pinnedPages.keySet());
             for (Page page : pinnedPages.values()) {
                 if (page.isDirty()) {
+                    flushWalBeforePage(page);
                     page.PageToDisk(this.raf, this.secretKey);
                 }
             }
@@ -320,6 +324,7 @@ public class StorageManager {
 
         for (Page page : pageCache.values()) {
             if (page != null && page.isDirty()) {
+                flushWalBeforePage(page);
                 page.PageToDisk(this.raf, this.secretKey);
             }
         }
@@ -337,8 +342,14 @@ public class StorageManager {
     public RandomAccessFile getRaf() { return raf; }
     public byte[] getSecretKey() { return secretKey.clone(); }
 
-    public synchronized void setWalManager(WalManager walManager) { 
-        this.walManager = walManager; 
+    private void flushWalBeforePage(Page page) throws IOException {
+        if (walManager != null && page.isDirty() && page.getLsn() > 0) {
+            walManager.flushUpTo(page.getLsn());
+        }
+    }
+
+    synchronized WalManager getWalManager() {
+        return walManager;
     }
 
     synchronized WalManager suspendWal() {

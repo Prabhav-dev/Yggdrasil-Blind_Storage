@@ -27,11 +27,10 @@ public class TamperSecurityTest {
         File dbFile = new File(workDir, StorageManager.DATABASE);
 
         byte[] masterKey = new byte[16];
-        StorageManager storageManager = new StorageManager(masterKey, "tamper_test_data");
-        storageManager.boot();
-        
         WalManager walManager = new WalManager("tamper_test_data");
         walManager.open();
+        StorageManager storageManager = new StorageManager(masterKey, "tamper_test_data", walManager);
+        storageManager.boot();
         
         BPlusTree indexTree = new BPlusTree(storageManager);
         RecordManager recordManager = new RecordManager(storageManager, indexTree, walManager);
@@ -56,11 +55,10 @@ public class TamperSecurityTest {
         }
 
         // 3. Restart engine and rebuild dispatcher components
-        StorageManager corruptStorage = new StorageManager(masterKey, "tamper_test_data");
-        corruptStorage.boot();
-        
         WalManager corruptWal = new WalManager("tamper_test_data");
         corruptWal.open();
+        StorageManager corruptStorage = new StorageManager(masterKey, "tamper_test_data", corruptWal);
+        corruptStorage.boot();
         
         BPlusTree corruptTree = new BPlusTree(corruptStorage);
         RecordManager corruptRecordMgr = new RecordManager(corruptStorage, corruptTree, corruptWal);

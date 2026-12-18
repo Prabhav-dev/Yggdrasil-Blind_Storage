@@ -67,11 +67,10 @@ public class SupervisorConsole extends JFrame {
         try {
             securityPanel.logEvent("Booting Yggdrasil database core...");
 
-            storageManager = new StorageManager(DEFAULT_MASTER_KEY);
-            storageManager.boot();
-
             walManager = new WalManager();
             walManager.open();
+            storageManager = new StorageManager(DEFAULT_MASTER_KEY, walManager);
+            storageManager.boot();
 
             bPlusTree = new BPlusTree(storageManager);
             recordManager = new RecordManager(storageManager, bPlusTree, walManager);

@@ -18,22 +18,22 @@ public class EngineTestSuite {
     protected void setUp() throws Exception {
         deleteDir(new File(TEST_DATA_DIR));
         
-        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR);
-        storageManager.boot();
-        
         walManager = new WalManager(TEST_DATA_DIR);
         walManager.open();
+
+        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR, walManager);
+        storageManager.boot();
         
         tree = new BPlusTree(storageManager);
         recordManager = new RecordManager(storageManager, tree, walManager);
     }
 
     protected void rebootEngine() throws Exception {
-        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR);
-        storageManager.boot();
-
         walManager = new WalManager(TEST_DATA_DIR);
         walManager.open();
+
+        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR, walManager);
+        storageManager.boot();
 
         tree = new BPlusTree(storageManager);
         recordManager = new RecordManager(storageManager, tree, walManager);

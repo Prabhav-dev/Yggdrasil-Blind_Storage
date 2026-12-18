@@ -1,24 +1,29 @@
+# IDE state
+.idea/
+.vscode/
+*.iml
+
 # Java build output
-out/
+/out/
+/target/
 *.class
 
-# Generated runtime/test artifacts
+# Generated runtime and test artifacts
 *.log
 *.tmp
 *.dat
 *.bin
 benchmark_data/
 btree_data/
+btree_data_test/
+engine_test_data*/
 concurrency_test_data/
 memory_leak_test_data/
 tamper_test_data/
 tcp_test_data/
 
-# OS/editor noise
+# OS and editor noise
 .DS_Store
 Thumbs.db
-.vscode/
-
-# Local/temporary files
 *.swp
 *.swo

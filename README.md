@@ -1,135 +1,46 @@
 # Yggdrasil
 
-Yggdrasil is a Java-based embedded storage engine and networking middleware designed for durable page storage, authenticated encryption, and indexed records without external runtime dependencies.
+**Yggdrasil** is an educational, zero-trust embedded storage engine and networking middleware written in Java. It pairs low-level database storage structures—including 4 KiB slotted heap pages, a B+Tree index, and Write-Ahead Logging (WAL)—with NIST-standardized **Ascon-128 AEAD** authenticated encryption at the page level.
 
-It combines 4 KiB encrypted pages, a B+Tree index, write-ahead logging, and Ascon-128 AEAD protection. It also includes a non-blocking NIO server, an HTTP monitoring dashboard, and a Swing visualizer for inspecting engine telemetry, index state, and page contents.
-
----
-
-## Quick Start
-
-Clone the repository:
-
-```powershell
-git clone https://github.com/Prabhav-dev/Yggdrasil-Blind_Storage.git
-cd Yggdrasil-Blind_Storage
-```
-
-Open the project root in VS Code. The workspace folder should contain `src/`, `web/`, and `README.md`.
-
-If Java tooling reports package mismatch warnings, confirm that the source paths are configured as:
-
-```json
-{
-  "java.project.sourcePaths": [
-    "src/main/java",
-    "src/test/java"
-  ]
-}
-```
-
-Use JDK 17 or newer.
+It includes an interactive Java Swing GUI for real-time visualization of B+Tree node splits/merges, live telemetry, engine security state, and raw page hex inspection.
 
 ---
 
-## Build and Run
+## Key Features
 
-From the project root:
-
-```powershell
-New-Item -ItemType Directory -Force out | Out-Null
-$sources = Get-ChildItem src/main/java,src/test/java -Recurse -Filter *.java | ForEach-Object FullName
-javac -encoding UTF-8 -d out $sources
-```
-
-Run the full test suite:
-
-```powershell
-java -cp out Yggdrasil.RunTests
-```
-
-Run the visual supervisor console:
-
-```powershell
-java -cp out Yggdrasil.gui.SupervisorConsole
-```
-
-The project has no external runtime dependencies and is designed to compile and run directly from the repository root.
+* **Authenticated Page Security:** Encrypts 4 KiB pages via Ascon-128 AEAD. Binds physical page numbers to associated data (AD) to prevent frame-swap attacks.
+* **Encrypted Storage Architecture:** Encrypted metadata root page (Page 0) containing root pointers and heap-page directories, preventing whole-file scans on restart.
+* **Indexing & Persistence:** B+Tree indexing supporting point lookups, range queries, node splits, merges, and persisted slotted heap pages with stable tuple slot reuse.
+* **Fault Recovery (WAL):** Write-Ahead Logging records tuple changes and page after-images. Automatically discards torn or incomplete trailing WAL records on boot.
+* **NIO Wire Protocol Adapter:** Non-blocking I/O server layer with frame accumulation and request dispatching for network clients.
+* **Interactive Swing Visualizer:** Built-in GUI supervisor suite to inspect engine operations, security state, memory layout, and index mutations in real time.
 
 ---
 
-## Core Features
+## Visualizer & GUI Modules
 
-- **Authenticated page security:** 4 KiB pages are encrypted with Ascon-128 AEAD and bound to page-specific associated data to prevent frame-swap attacks.
-- **Encrypted metadata layer:** Page 0 stores encrypted metadata and root pointers to keep recovery state private on restart.
-- **B+Tree indexing:** Supports point lookups, range queries, node splits, and merges over persisted records.
-- **Write-ahead logging:** WAL records page after-images and tuple updates, and discards torn trailing records on recovery.
-- **NIO networking layer:** Uses non-blocking Java I/O with frame accumulation and request dispatching.
-- **Interactive inspector GUI:** Provides live B+Tree visualization, security monitoring, hex inspection, and telemetry.
+The `Yggdrasil.gui` package provides a graphical supervisor suite for real-time inspection:
 
----
-
-## Dependency Proof
-
-I verified the project archive contains no dependency manifests:
-
-```powershell
-Get-ChildItem -Recurse -Include "pom.xml", "*.gradle", "*.gradle.kts" | Select-String -Pattern "<dependency>", "implementation", "api", "compile"
-```
-
-This checks Maven/Gradle build files for dependency declarations. If it returns no results, there are no dependency manifests or direct dependency declarations in the project.
-
-For Java import analysis, use:
-
-```powershell
-Get-ChildItem -Recurse -Filter "*.java" | Select-String -Pattern "^import (?!java\.|javax\.|sun\.|com\.sun\.)"
-```
-
-This helps confirm whether custom project imports are being used beyond the standard Java and JDK packages.
+* **SupervisorConsole:** Main dashboard hosting engine controls and live system updates.
+* **BPlusTreeCanvas:** Graphical canvas rendering dynamic B+Tree structures, key distribution, node splits, and merges.
+* **HexInspectorPanel:** Raw visual inspector for page buffers, slot offsets, and header bytes.
+* **SecurityPanel:** Monitors Ascon-128 cryptographic status, frame authenticity, and tamper indicators.
+* **EngineTelemetry & ControlPanel:** Observes live throughput, page hits, buffer-pool status, and manual state mutations.
 
 ---
 
-## Package Killer
-
-This project intentionally replaces common frameworks with direct Java implementations:
-
-| Instead of | Implemented here |
-| --- | --- |
-| Netty | `NioServer.java` using raw `java.nio.channels` |
-| BouncyCastle / Commons Crypto | `Ascon128Engine.java` with hand-rolled Ascon-128 AEAD |
-| Hibernate / JPA | `RecordManager`, `HeapFile`, and `BPlusTree` |
-| Protobuf / Jackson | `WireProtocol.java` with manual `ByteBuffer` packing |
-| Spring Boot / Javalin | `DashboardServer.java` using `com.sun.net.httpserver` |
-| JUnit / Mockito | Aggregated handwritten test runner in `RunTests` |
-
----
-
-## GUI Modules
-
-The `Yggdrasil.gui` package provides a supervisor dashboard for live inspection:
-
-- **SupervisorConsole** — main engine dashboard and control surface.
-- **BPlusTreeCanvas** — visualizes node layout, splits, and merges.
-- **HexInspectorPanel** — inspects page bytes, headers, and slot offsets.
-- **SecurityPanel** — displays authentication and tamper status.
-- **EngineTelemetry / ControlPanel** — tracks throughput, page state, and live engine actions.
-
----
-
-## Repository Structure
+## Directory Structure
 
 ```text
-Yggdrasil-Blind_Storage/
+Yggdrasil/
 ├── BUG_FIX_REPORT.md
 ├── README.md
-├── web/
-│   └── index.html
 └── src/
     ├── main/
     │   └── java/
     │       └── Yggdrasil/
     │           ├── ConnectionContext.java
-    │           ├── DashboardServer.java
+            │           ├── DashboardServer.java
     │           ├── FrameAccumulator.java
     │           ├── NioServer.java
     │           ├── RequestDispatcher.java
@@ -177,32 +88,78 @@ Yggdrasil-Blind_Storage/
                 ├── WalCrashDebugTest.java
                 ├── WalManagerRegressionTest.java
                 └── WalManagerSelfTest.java
+web/
+└── index.html
+```
+## Build and Test
+
+The project has no external runtime dependencies. Use a JDK 17 or newer because
+the source uses modern Java language features.
+
+From the project root, compile all production and test sources:
+
+```powershell
+New-Item -ItemType Directory -Force out | Out-Null
+$sources = Get-ChildItem src/main/java,src/test/java -Recurse -Filter *.java | ForEach-Object FullName
+javac -encoding UTF-8 -d out $sources
 ```
 
----
+Run the complete test runner:
 
-## Storage Capacity Notes
+```powershell
+java -cp out Yggdrasil.RunTests
+```
 
-Yggdrasil uses encrypted 4,096-byte pages. Each physical page includes 16 bytes of nonce and 16 bytes of authentication tag, leaving 4,064 bytes of usable decrypted payload. Page 0 is reserved for encrypted metadata, and page numbers are stored as signed Java `int` values.
+The current runner contains **14 suites and 35 named engine test cases**, all
+passing in the verified run on 2026-08-28. It also runs standalone WAL,
+cryptographic, TCP, concurrency, memory, and benchmark checks. The benchmark
+is a workload rather than a count of assertion cases, so the 35 figure counts
+only tests registered through the shared `runTest` harness. Tests create
+temporary database/WAL files as needed; do not use a production data directory
+for test runs.
 
-The verified page-number limit is `2^31 - 1 = 2,147,483,647`, which yields a logical page-address span of `2^43` bytes, or about 8 TiB. This is an address-space ceiling, not a promise of 8.7 TB of usable record storage. B+Tree pages, metadata overflow pages, WAL files, and filesystem limits reduce practical storage capacity.
+## Storage Capacity
 
-The engine also includes a benchmark suite for throughput and correctness, but the normal benchmark should not be mistaken for proof of huge-capacity physical storage.
+Yggdrasil uses encrypted 4,096-byte physical pages. Each page has 16 bytes of
+nonce and 16 bytes of authentication tag, leaving a 4,064-byte decrypted
+payload. Page 0 is reserved for encrypted metadata, and positive page numbers
+are stored in signed Java `int` fields.
 
----
+The verified page-number limit is **2^31 - 1 = 2,147,483,647**. The complete
+page-address span from Page 0 through that final page is exactly **2^43 bytes
+= 8 TiB** (about **8.80 TB** decimal). Therefore “8.7 TB” is a rounded decimal
+description of the address-space ceiling, not a promise that 8.7 TB of user
+records is available. B+Tree pages, metadata overflow pages, WAL files, and
+filesystem limits reduce usable heap capacity. The capacity boundary is
+verified by `StorageCapacityTest` without creating a multi-terabyte file.
 
-## Contributors
+Heap inserts probe at most 8 recently allocated data pages before allocating a
+new page, keeping insert-page selection O(1). Metadata stores the data-page
+directory in Page 0 plus authenticated overflow pages; each overflow page can
+hold 1,013 page numbers.
 
-- Rishikeshav Sanjay Jha
-- Sejal Santosh Kumavat
-- Prabhav .D. Dwiwedi
-- Ayush Jha
+### What Counts As a Real Capacity Benchmark
 
----
+The normal `EngineBenchmarkSuite` is a performance smoke test: it writes and
+reads 10,000 records. It does **not** fill 8.7 TB, so its results must not be
+presented as proof of 8.7 TB of usable storage.
 
-## Summary
+There are three increasingly strong tests:
 
-Yggdrasil is a research-oriented, zero-dependency Java storage engine focused on resilient persistence, authenticated storage, and low-level systems design. It is intentionally built without common frameworks, making it a useful demonstration of how a database-like engine can be assembled directly on top of the Java standard library.
+1. **Addressability probe:** create an NTFS/ReFS sparse file, set its logical
+    length to `2^43` bytes, write and read a marker at the final 4 KiB page, and
+    verify the logical length. This proves the filesystem can address the span,
+    but does not consume or benchmark 8.7 TB of physical storage.
+2. **Engine boundary test:** make the engine allocate and reopen pages near the
+    maximum page number, including encrypted page reads and metadata recovery.
+    This requires a scalable metadata/free-space map; the current full page
+    directory would require roughly 8 GiB just for 2^31 page-number entries and
+    would require walking millions of overflow pages at boot.
+3. **Physical capacity test:** on a dedicated volume with more than 8.7 TB of
+    free space plus WAL/index overhead, insert records until the measured file
+    size reaches the target, stop safely on low space, close, reopen, and verify
+    random records across the file. This can take hours or days and is destructive
+    to the test volume.
 
 For a safe Windows addressability probe, run this outside the normal test
 runner. It creates a sparse file and should report `8796093022208` bytes while

@@ -25,12 +25,11 @@ public class WalCrashDebugTest {
 
         // === PHASE 1: Write initial state and simulate engine crash ===
         System.out.println("\n[PHASE 1] Initializing fresh storage engine...");
-        StorageManager storagePhase1 = new StorageManager();
-        storagePhase1.boot();
-
         WalManager walPhase1 = new WalManager();
         walPhase1.open();
         walPhase1.truncateLog();
+        StorageManager storagePhase1 = new StorageManager(walPhase1);
+        storagePhase1.boot();
 
         BPlusTree indexTree1 = new BPlusTree(storagePhase1);
         RecordManager recordMgr1 = new RecordManager(storagePhase1, indexTree1, walPhase1);
@@ -61,11 +60,10 @@ public class WalCrashDebugTest {
 
         // === PHASE 2: Reboot engine and execute WAL REDO recovery ===
         System.out.println("[PHASE 2] Rebooting storage engine...");
-        StorageManager storagePhase2 = new StorageManager();
-        storagePhase2.boot();
-
         WalManager walPhase2 = new WalManager();
         walPhase2.open();
+        StorageManager storagePhase2 = new StorageManager(walPhase2);
+        storagePhase2.boot();
         System.out.println("  WAL file size on startup: " + walPhase2.getWalFile().length() + " bytes");
 
         BPlusTree indexTree2 = new BPlusTree(storagePhase2);

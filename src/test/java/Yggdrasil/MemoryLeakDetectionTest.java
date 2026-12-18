@@ -24,11 +24,10 @@ public class MemoryLeakDetectionTest {
         cleanupDirectory(new File(WORKING_DIR));
 
         byte[] rootKey = new byte[16];
-        StorageManager storageManager = new StorageManager(rootKey, WORKING_DIR);
-        storageManager.boot();
-
         WalManager walManager = new WalManager(WORKING_DIR);
         walManager.open();
+        StorageManager storageManager = new StorageManager(rootKey, WORKING_DIR, walManager);
+        storageManager.boot();
 
         BPlusTree indexTree = new BPlusTree(storageManager);
         RecordManager recordManager = new RecordManager(storageManager, indexTree, walManager);

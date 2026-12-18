@@ -26,11 +26,10 @@ public class EngineBenchmarkSuite {
         cleanupDirectory(new File(BENCHMARK_DIR));
 
         byte[] masterKey = new byte[16];
-        StorageManager storage = new StorageManager(masterKey, BENCHMARK_DIR);
-        storage.boot();
-
         WalManager wal = new WalManager(BENCHMARK_DIR);
         wal.open();
+        StorageManager storage = new StorageManager(masterKey, BENCHMARK_DIR, wal);
+        storage.boot();
 
         BPlusTree index = new BPlusTree(storage);
         RecordManager recordMgr = new RecordManager(storage, index, wal);

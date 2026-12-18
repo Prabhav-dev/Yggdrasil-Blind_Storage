@@ -28,11 +28,10 @@ public class ServerConcurrencyTest {
         }
 
         byte[] rootKey = new byte[16];
-        StorageManager storageManager = new StorageManager(rootKey, "concurrency_test_data");
-        storageManager.boot();
-        
         WalManager walManager = new WalManager("concurrency_test_data");
         walManager.open();
+        StorageManager storageManager = new StorageManager(rootKey, "concurrency_test_data", walManager);
+        storageManager.boot();
         
         BPlusTree indexTree = new BPlusTree(storageManager);
         RecordManager recordManager = new RecordManager(storageManager, indexTree, walManager);

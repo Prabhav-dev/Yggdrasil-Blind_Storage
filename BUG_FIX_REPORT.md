@@ -1,6 +1,6 @@
 # Bug-Fix and Architecture Status Report
 
-Status: current implementation snapshot, validated 2026-08-28.
+Status: current implementation snapshot, validated 2026-10-22.
 
 ## Validation record
 

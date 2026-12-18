@@ -218,11 +218,10 @@ public class ComprehensiveEngineTestSuite extends EngineTestSuite {
         shutdownEngine();
 
         // Step 4: Re-instantiate storage subsystem on disk files using matching 16-byte key
-        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR);
-        storageManager.boot();
-
         walManager = new WalManager(TEST_DATA_DIR);
         walManager.open();
+        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR, walManager);
+        storageManager.boot();
 
         tree = new BPlusTree(storageManager);
         recordManager = new RecordManager(storageManager, tree, walManager);
@@ -241,15 +240,18 @@ public class ComprehensiveEngineTestSuite extends EngineTestSuite {
     shutdownEngine();
 
     // Boot a fresh standalone instance to verify zero-page cold start
-    StorageManager rebootedStorage = new StorageManager(new byte[16], TEST_DATA_DIR);
+    WalManager rebootWal = new WalManager(TEST_DATA_DIR);
+    rebootWal.open();
+    StorageManager rebootedStorage = new StorageManager(new byte[16], TEST_DATA_DIR, rebootWal);
     rebootedStorage.boot();
     rebootedStorage.close();
+    rebootWal.close();
 
     // Re-initialize class instance fields so state remains clean if tearDown runs
-    storageManager = new StorageManager(new byte[16], TEST_DATA_DIR);
-    storageManager.boot();
     walManager = new WalManager(TEST_DATA_DIR);
     walManager.open();
+    storageManager = new StorageManager(new byte[16], TEST_DATA_DIR, walManager);
+    storageManager.boot();
     tree = new BPlusTree(storageManager);
     recordManager = new RecordManager(storageManager, tree, walManager);
     }
@@ -308,11 +310,10 @@ public class ComprehensiveEngineTestSuite extends EngineTestSuite {
         storageManager.flushAllDirtyPagesNoWal();
         shutdownEngine();
 
-        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR);
-        storageManager.boot();
-        
         walManager = new WalManager(TEST_DATA_DIR);
         walManager.open();
+        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR, walManager);
+        storageManager.boot();
         
         tree = new BPlusTree(storageManager);
 

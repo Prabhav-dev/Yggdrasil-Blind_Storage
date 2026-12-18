@@ -207,10 +207,10 @@ public class EngineMetricsTestSuite extends EngineTestSuite {
         // Perform cold reboot
         walManager.close();
         storageManager.close();
-        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR);
-        storageManager.boot();
         walManager = new WalManager(TEST_DATA_DIR);
         walManager.open();
+        storageManager = new StorageManager(new byte[16], TEST_DATA_DIR, walManager);
+        storageManager.boot();
         tree = new BPlusTree(storageManager);
 
         int postRestartPages = storageManager.getMetadata().getDataPageNumbers().size();
